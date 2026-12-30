@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mandelbrot Analyzer | Professional PDC Dashboard</title>
+    <!-- External CSS -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <img src="Mandelbrot-Set-Equation.jpg" alt="Mandelbrot Equation" class="logo-img">
+                <div>
+                    <h1 class="text-gradient">Mandelbrot Analyzer</h1>
+                    <p style="font-size: 0.75rem; color: var(--text-secondary);">Parallel & Distributed Computing Performance Dashboard</p>
+                </div>
+            </div>
+            <div style="display: flex; gap: 1rem;">
+                <button class="btn btn-outline" id="export-btn">
+                    <i data-lucide="download" class="icon"></i> Export CSV
+                </button>
+                <button class="btn btn-primary" id="run-btn">
+                    <i data-lucide="play" class="icon"></i> Run Benchmark
+                </button>
+            </div>
+        </header>
+
+        <!-- Sidebar / Config -->
+        <aside class="sidebar panel">
+            <h2 style="font-size: 1rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem; color: #fff;">
+                <i data-lucide="sliders" class="icon" style="color: var(--accent-blue);"></i> Control Center
+            </h2>
+            
+            <div class="config-group">
+                <label><i data-lucide="maximize" class="icon" style="width:14px;height:14px;"></i> Resolution</label>
+                <select id="resolution">
+                    <option value="500">500 × 500</option>
+                    <option value="1000" selected>1000 × 1000</option>
+                    <option value="2000">2000 × 2000</option>
+                    <option value="4000">4000 × 4000</option>
+                </select>
+            </div>
+
+            <div class="config-group">
+                <label><i data-lucide="hash" class="icon" style="width:14px;height:14px;"></i> Max Iterations</label>
+                <input type="number" id="max-iter" value="1000" min="100" max="5000">
+            </div>
+
+            <div class="config-group">
+                <label><i data-lucide="cpu" class="icon" style="width:14px;height:14px;"></i> Threads</label>
+                <div style="display: flex; gap: 0.75rem; align-items: center;">
+                    <input type="range" id="thread-count" min="1" max="64" value="4" style="flex: 1;">
+                    <input type="number" id="thread-input" min="1" max="64" value="4" style="width: 70px; padding: 0.5rem; text-align: center;">
+                </div>
+            </div>
+
+            <div class="config-group">
+                <label><i data-lucide="zap" class="icon" style="width:14px;height:14px;"></i> Execution Method</label>
+                <select id="method">
+                    <option value="all">Comparison (All)</option>
+                    <option value="serial">Serial Only</option>
+                    <option value="pthread">Pthread Only</option>
+                    <option value="openmp">OpenMP Only</option>
+                </select>
+            </div>
+
+            <div style="margin-top: auto; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.75rem;">
+                <button class="btn btn-outline" id="reset-btn">
+                    <i data-lucide="refresh-cw" class="icon"></i> Reset Dashboard
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Stats -->
+            <div class="stats-grid">
+                <div class="panel stat-card">
+                    <div class="stat-header">
+                        <i data-lucide="clock" class="icon" style="color: var(--accent-blue);"></i>
+                        <span class="stat-label">Elapsed Time</span>
+                    </div>
+                    <span class="stat-value" id="elapsed-time">0.000s</span>
+                </div>
+                <div class="panel stat-card">
+                    <div class="stat-header">
+                        <i data-lucide="activity" class="icon" style="color: var(--accent-violet);"></i>
+                        <span class="stat-label">Active Engine</span>
+                    </div>
+                    <span class="stat-value" id="active-model">—</span>
+                </div>
+                <div class="panel stat-card">
+                    <div class="stat-header">
+                        <i data-lucide="trending-up" class="icon" style="color: var(--accent-emerald);"></i>
+                        <span class="stat-label">Peak Speedup</span>
+                    </div>
+                    <span class="stat-value" id="peak-speedup">—</span>
+                </div>
+                <div class="panel stat-card">
+                    <div class="stat-header">
+                        <i data-lucide="gauge" class="icon" style="color: var(--accent-orange);"></i>
+                        <span class="stat-label">Efficiency</span>
+                    </div>
+                    <span class="stat-value" id="peak-eff">—</span>
+                </div>
+                <div class="panel stat-card">
+                    <div class="stat-header">
+                        <i data-lucide="layers" class="icon" style="color: #fff;"></i>
+                        <span class="stat-label">Throughput</span>
+                    </div>
+                    <span class="stat-value" id="pps">—</span>
+                </div>
+            </div>
+
+            <!-- Visualization & Comparison -->
+            <div class="visualizer-container">
+                <div class="panel">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                        <h3 style="font-size: 0.875rem; color: var(--text-secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                            <i data-lucide="eye" class="icon" style="width:16px;height:16px;"></i> Fractal Visualizer
+                        </h3>
+                        <button class="btn btn-outline" id="reset-zoom-btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; border-radius: 6px;">
+                            <i data-lucide="zoom-out" class="icon" style="width: 14px; height: 14px;"></i> Reset Zoom
+                        </button>
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="main-canvas" style="cursor: crosshair;"></canvas>
+                    </div>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                    <div class="panel" style="flex: 1; display: flex; flex-direction: column; gap: 1.5rem;">
+                        <h3 style="font-size: 0.875rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.5rem;">
+                            <i data-lucide="terminal" class="icon" style="width:16px;height:16px;"></i> Execution Console
+                        </h3>
+                        <div id="console" style="flex: 1; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 1rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-emerald); overflow-y: auto; max-height: 180px; border: 1px solid var(--border);">
+                            <div>&gt; System ready.</div>
+                            <div>&gt; Waiting for benchmark...</div>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            <div class="engine-row" id="row-serial">
+                                <span style="font-size: 0.75rem; font-weight: 500;">Serial Engine</span>
+                                <span id="status-serial" class="status-tag status-idle">Idle</span>
+                            </div>
+                            <div class="engine-row" id="row-pthread">
+                                <span style="font-size: 0.75rem; font-weight: 500;">Pthread Engine</span>
+                                <span id="status-pthread" class="status-tag status-idle">Idle</span>
+                            </div>
+                            <div class="engine-row" id="row-openmp">
+                                <span style="font-size: 0.75rem; font-weight: 500;">OpenMP Engine</span>
+                                <span id="status-openmp" class="status-tag status-idle">Idle</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="charts-container" style="grid-template-columns: repeat(2, 1fr);">
+                <div class="panel">
+                    <h3 style="font-size: 0.875rem; margin-bottom: 1.5rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.5rem;">
+                        <i data-lucide="bar-chart-3" class="icon" style="width:16px;height:16px;"></i> Time (s)
+                    </h3>
+                    <div class="chart-box" style="height: 250px;">
+                        <canvas id="time-chart"></canvas>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3 style="font-size: 0.875rem; margin-bottom: 1.5rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.5rem;">
+                        <i data-lucide="line-chart" class="icon" style="width:16px;height:16px;"></i> Speedup S(n)
+                    </h3>
+                    <div class="chart-box" style="height: 250px;">
+                        <canvas id="speedup-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <div class="panel table-container">
+                <div class="table-header">
+                    <h3 style="font-size: 0.875rem; color: #fff; display: flex; align-items: center; gap: 0.5rem;">
+                        <i data-lucide="table" class="icon" style="width:16px;height:16px; color: var(--accent-blue);"></i> 
+                        Detailed Performance Metrics
+                    </h3>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Execution Model</th>
+                                <th>Wall Time</th>
+                                <th>Speedup</th>
+                                <th>Efficiency</th>
+                                <th>Threads</th>
+                                <th>MPx / Sec</th>
+                            </tr>
+                        </thead>
+                        <tbody id="results-table">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 3rem;">
+                                    <i data-lucide="info" class="icon" style="margin-bottom: 0.5rem;"></i><br>
+                                    Dashboard initialized. Ready for benchmark execution.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Code Section -->
+            <div class="panel code-section">
+                <div style="padding: 1.5rem 1.75rem 0.5rem;">
+                    <h3 style="font-size: 0.875rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.5rem;">
+                        <i data-lucide="code-2" class="icon" style="width:16px;height:16px;"></i> Implementation Source
+                    </h3>
+                </div>
+                <div class="tabs">
+                    <div class="tab active" onclick="switchTab('pane-serial', this)">SERIAL.c</div>
+                    <div class="tab" onclick="switchTab('pane-pthread', this)">PTHREAD.c</div>
+                    <div class="tab" onclick="switchTab('pane-openmp', this)">OPENMP.c</div>
+                </div>
+                <div class="code-wrapper">
+                    <div id="pane-serial" class="code-pane">
+                        <button class="btn btn-outline copy-btn" onclick="copyCode('code-serial')">
+                            <i data-lucide="copy" class="icon" style="width:14px;height:14px;"></i> Copy
+                        </button>
+                        <pre id="code-serial">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;math.h&gt;
+#include &lt;time.h&gt;
+
+/* ── Configuration ──────────────────────────────────────────── */
+#define DEFAULT_WIDTH   1000
+#define DEFAULT_HEIGHT  1000
+#define DEFAULT_MAXITER 1000
+
+#define XMIN  -2.5
+#define XMAX   1.0
+#define YMIN  -1.25
+#define YMAX   1.25
+
+/* ── Pixel struct ───────────────────────────────────────────── */
+typedef struct {
+    unsigned char r, g, b;
+} Pixel;
+
+/* ── Colorize iteration count ───────────────────────────────── */
+static void colorize(int iter, int maxIter, Pixel *px) {
+    if (iter == maxIter) {
+        px-&gt;r = px-&gt;g = px-&gt;b = 0;      /* inside set → black */
+        return;
+    }
+    /* Smooth histogram colouring */
+    double t = (double)iter / maxIter;
+    px-&gt;r = (unsigned char)(9  * (1 - t) * t * t * t * 255);
+    px-&gt;g = (unsigned char)(15 * (1 - t) * (1 - t) * t * t * 255);
+    px-&gt;b = (unsigned char)(8.5* (1 - t) * (1 - t) * (1 - t) * t * 255);
+}
+
+/* ── Core: compute iterations for one pixel ─────────────────── */
+static int compute_pixel(double cr, double ci, int maxIter) {
+    double zr = 0.0, zi = 0.0, zr2, zi2;
+    int iter = 0;
+    while (iter &lt; maxIter) {
+        zr2 = zr * zr;
+        zi2 = zi * zi;
+        if (zr2 + zi2 &gt; 4.0) break;
+        zi  = 2.0 * zr * zi + ci;
+        zr  = zr2 - zi2 + cr;
+        iter++;
+    }
+    return iter;
+}
+
+/* ── Write PPM image ────────────────────────────────────────── */
+static void write_ppm(const char *filename, Pixel *buf,
+                        int width, int height) {
+    FILE *fp = fopen(filename, "wb");
+    if (!fp) { perror("fopen"); return; }
+    fprintf(fp, "P6\n%d %d\n255\n", width, height);
+    fwrite(buf, sizeof(Pixel), width * height, fp);
+    fclose(fp);
+}
+
+/* ── Main ───────────────────────────────────────────────────── */
+int main(int argc, char *argv[]) {
+    int width   = (argc &gt; 1) ? atoi(argv[1]) : DEFAULT_WIDTH;
+    int height  = (argc &gt; 2) ? atoi(argv[2]) : DEFAULT_HEIGHT;
+    int maxIter = (argc &gt; 3) ? atoi(argv[3]) : DEFAULT_MAXITER;
+
+    Pixel *buf = (Pixel*)malloc(width * height * sizeof(Pixel));
+    if (!buf) { perror("malloc"); return 1; }
+
+    printf("[SERIAL] %dx%d, iter=%d\n", width, height, maxIter);
+
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &amp;t0);
+
+    /* ── SERIAL LOOP ──────────────────────────────────────────── */
+    for (int y = 0; y &lt; height; y++) {
+        double ci = YMIN + y * (YMAX - YMIN) / height;
+        for (int x = 0; x &lt; width; x++) {
+            double cr = XMIN + x * (XMAX - XMIN) / width;
+            int iter  = compute_pixel(cr, ci, maxIter);
+            colorize(iter, maxIter, &amp;buf[y * width + x]);
+        }
+    }
+
+    clock_gettime(CLOCK_MONOTONIC, &amp;t1);
+    double elapsed = (t1.tv_sec - t0.tv_sec) +
+                     (t1.tv_nsec - t0.tv_nsec) / 1e9;
+
+    printf("[SERIAL] Time: %.4f s  |  Mpx/s: %.2f\n",
+           elapsed, (width * height) / elapsed / 1e6);
+
+    write_ppm("output_serial.ppm", buf, width, height);
+    free(buf);
+    return 0;
+}</pre>
+                    </div>
+                    <div id="pane-pthread" class="code-pane" style="display: none;">
+                        <button class="btn btn-outline copy-btn" onclick="copyCode('code-pthread')">
+                            <i data-lucide="copy" class="icon" style="width:14px;height:14px;"></i> Copy
+                        </button>
+                        <pre id="code-pthread">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;math.h&gt;
+#include &lt;time.h&gt;
+#include &lt;pthread.h&gt;
+
+#define XMIN  -2.5
+#define XMAX   1.0
+#define YMIN  -1.25
+#define YMAX   1.25
+
+typedef struct { unsigned char r, g, b; } Pixel;
+
+/* ── Thread argument: each thread owns a row range ──────────── */
+typedef struct {
+    int     thread_id;   /* 0-based thread index               */
+    int     row_start;   /* first row this thread processes    */
+    int     row_end;     /* one-past-last row                  */
+    int     width;
+    int     height;
+    int     maxIter;
+    Pixel  *buffer;      /* shared output buffer               */
+} ThreadArg;
+
+static void colorize(int iter, int maxIter, Pixel *px) {
+    if (iter == maxIter) { px-&gt;r = px-&gt;g = px-&gt;b = 0; return; }
+    double t  = (double)iter / maxIter;
+    px-&gt;r = (unsigned char)(9   * (1-t)*t*t*t       * 255);
+    px-&gt;g = (unsigned char)(15  * (1-t)*(1-t)*t*t   * 255);
+    px-&gt;b = (unsigned char)(8.5 * (1-t)*(1-t)*(1-t)*t* 255);
+}
+
+static int compute_pixel(double cr, double ci, int maxIter) {
+    double zr = 0, zi = 0, zr2, zi2;
+    int iter = 0;
+    while (iter &lt; maxIter) {
+        zr2 = zr*zr; zi2 = zi*zi;
+        if (zr2 + zi2 &gt; 4.0) break;
+        zi = 2.0*zr*zi + ci;
+        zr = zr2 - zi2 + cr;
+        iter++;
+    }
+    return iter;
+}
+
+/* ── Thread worker function ─────────────────────────────────── */
+void *worker(void *arg) {
+    ThreadArg *a = (ThreadArg *)arg;
+
+    for (int y = a-&gt;row_start; y &lt; a-&gt;row_end; y++) {
+        double ci = YMIN + y * (YMAX - YMIN) / a-&gt;height;
+
+        for (int x = 0; x &lt; a-&gt;width; x++) {
+            double cr = XMIN + x * (XMAX - XMIN) / a-&gt;width;
+            int iter  = compute_pixel(cr, ci, a-&gt;maxIter);
+            colorize(iter, a-&gt;maxIter, &amp;a-&gt;buffer[y * a-&gt;width + x]);
+        }
+    }
+    return NULL;
+}
+
+static void write_ppm(const char *fn, Pixel *buf,
+                        int w, int h) {
+    FILE *fp = fopen(fn, "wb");
+    fprintf(fp, "P6\n%d %d\n255\n", w, h);
+    fwrite(buf, sizeof(Pixel), w*h, fp);
+    fclose(fp);
+}
+
+int main(int argc, char *argv[]) {
+    int width      = (argc &gt; 1) ? atoi(argv[1]) : 1000;
+    int height     = (argc &gt; 2) ? atoi(argv[2]) : 1000;
+    int maxIter    = (argc &gt; 3) ? atoi(argv[3]) : 1000;
+    int num_threads = (argc &gt; 4) ? atoi(argv[4]) : 4;
+
+    Pixel *buf = (Pixel*)malloc(width * height * sizeof(Pixel));
+    if (!buf) { perror("malloc"); return 1; }
+
+    printf("[PTHREAD] %dx%d  iter=%d  threads=%d\n",
+           width, height, maxIter, num_threads);
+
+    /* Allocate thread handles and argument structs */
+    pthread_t  *threads = (pthread_t*)malloc(num_threads * sizeof(pthread_t));
+    ThreadArg  *args    = (ThreadArg*)malloc(num_threads * sizeof(ThreadArg));
+
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &amp;t0);
+
+    /* ── Divide rows evenly among threads ─────────────────────── */
+    int rows_per_thread = height / num_threads;
+
+    for (int i = 0; i &lt; num_threads; i++) {
+        args[i].thread_id = i;
+        args[i].row_start = i * rows_per_thread;
+        args[i].row_end   = (i == num_threads - 1)
+                            ? height                          /* last thread takes remainder */
+                            : (i + 1) * rows_per_thread;
+        args[i].width     = width;
+        args[i].height    = height;
+        args[i].maxIter   = maxIter;
+        args[i].buffer    = buf;
+
+        pthread_create(&amp;threads[i], NULL, worker, &amp;args[i]);
+    }
+
+    /* ── Join all threads ────────────────────────────────────── */
+    for (int i = 0; i &lt; num_threads; i++)
+        pthread_join(threads[i], NULL);
+
+    clock_gettime(CLOCK_MONOTONIC, &amp;t1);
+    double elapsed = (t1.tv_sec - t0.tv_sec) +
+                     (t1.tv_nsec - t0.tv_nsec) / 1e9;
+
+    printf("[PTHREAD] Time: %.4f s  |  Mpx/s: %.2f\n",
+           elapsed, (width * height) / elapsed / 1e6);
+
+    write_ppm("output_pthread.ppm", buf, width, height);
+    free(buf); free(threads); free(args);
+    return 0;
+}</pre>
+                    </div>
+                    <div id="pane-openmp" class="code-pane" style="display: none;">
+                        <button class="btn btn-outline copy-btn" onclick="copyCode('code-openmp')">
+                            <i data-lucide="copy" class="icon" style="width:14px;height:14px;"></i> Copy
+                        </button>
+                        <pre id="code-openmp">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;math.h&gt;
+#include &lt;omp.h&gt;
+
+#define XMIN -2.5
+#define XMAX  1.0
+#define YMIN -1.25
+#define YMAX  1.25
+
+typedef struct {
+    unsigned char r, g, b;
+} Pixel;
+
+/* Color mapping */
+static void colorize(int iter, int maxIter, Pixel *px)
+{
+    if (iter &gt;= maxIter) {
+        px-&gt;r = px-&gt;g = px-&gt;b = 0;
+        return;
+    }
+
+    double t = (double)iter / maxIter;
+
+    px-&gt;r = (unsigned char)(9.0 * (1 - t) * t * t * t * 255);
+    px-&gt;g = (unsigned char)(15.0 * (1 - t) * (1 - t) * t * t * 255);
+    px-&gt;b = (unsigned char)(8.5 * (1 - t) * (1 - t) * (1 - t) * t * 255);
+}
+
+/* Mandelbrot computation */
+static inline int compute_pixel(double cr, double ci, int maxIter)
+{
+    double zr = 0.0;
+    double zi = 0.0;
+
+    int iter = 0;
+
+    while (iter &lt; maxIter)
+    {
+        double zr2 = zr * zr;
+        double zi2 = zi * zi;
+
+        if (zr2 + zi2 &gt; 4.0)
+            break;
+
+        zi = 2.0 * zr * zi + ci;
+        zr = zr2 - zi2 + cr;
+
+        iter++;
+    }
+
+    return iter;
+}
+
+/* Save PPM image */
+static void write_ppm(const char *filename, Pixel *buffer, int width, int height)
+{
+    FILE *fp = fopen(filename, "wb");
+
+    if (!fp) {
+        perror("fopen");
+        return;
+    }
+
+    fprintf(fp, "P6\n%d %d\n255\n", width, height);
+    fwrite(buffer, sizeof(Pixel), width * height, fp);
+
+    fclose(fp);
+}
+
+int main(int argc, char *argv[])
+{
+    int width      = (argc &gt; 1) ? atoi(argv[1]) : 2000;
+    int height     = (argc &gt; 2) ? atoi(argv[2]) : 2000;
+    int maxIter    = (argc &gt; 3) ? atoi(argv[3]) : 1000;
+    int numThreads = (argc &gt; 4) ? atoi(argv[4]) : omp_get_max_threads();
+
+    omp_set_num_threads(numThreads);
+
+    Pixel *buffer = malloc(width * height * sizeof(Pixel));
+
+    if (!buffer) {
+        fprintf(stderr, "Memory allocation failed!\n");
+        return 1;
+    }
+
+    printf("\n=====================================\n");
+    printf(" OpenMP Mandelbrot Generator\n");
+    printf("=====================================\n");
+    printf("Resolution : %d x %d\n", width, height);
+    printf("Iterations : %d\n", maxIter);
+    printf("Threads    : %d\n", numThreads);
+    printf("=====================================\n\n");
+
+    double start = omp_get_wtime();
+
+    #pragma omp parallel for collapse(2) schedule(dynamic,8)
+    for (int y = 0; y &lt; height; y++)
+    {
+        for (int x = 0; x &lt; width; x++)
+        {
+            double cr = XMIN + ((double)x / (width - 1)) * (XMAX - XMIN);
+            double ci = YMIN + ((double)y / (height - 1)) * (YMAX - YMIN);
+
+            int iter = compute_pixel(cr, ci, maxIter);
+
+            colorize(
+                iter,
+                maxIter,
+                &amp;buffer[y * width + x]
+            );
+        }
+    }
+
+    double elapsed = omp_get_wtime() - start;
+
+    long long pixels = (long long)width * height;
+
+    printf("Execution Time : %.6f sec\n", elapsed);
+    printf("Pixels         : %lld\n", pixels);
+    printf("Pixels/sec     : %.2f\n", pixels / elapsed);
+    printf("MPixels/sec    : %.2f\n", pixels / elapsed / 1e6);
+
+    #pragma omp parallel
+    {
+        #pragma omp single
+        {
+            printf("Actual Threads Used: %d\n",
+                   omp_get_num_threads());
+        }
+    }
+
+    write_ppm("output_openmp.ppm",
+              buffer,
+              width,
+              height);
+
+    printf("Image saved as output_openmp.ppm\n");
+
+    free(buffer);
+
+    return 0;
+}</pre>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Footer -->
+    <footer style="max-width: 1440px; margin: 0 auto; padding: 5rem 2.5rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 4rem; flex-wrap: wrap;">
+        <div>
+            <h3 style="color: var(--text-primary); margin-bottom: 0.5rem; font-size: 0.9375rem; font-weight: 700;">PDC PROJECT - SEMESTER 6</h3>
+            <p style="color: var(--text-secondary); font-size: 0.8125rem;">University of Central Punjab</p>
+        </div>
+        <div class="team-grid">
+            <div class="team-card">
+                <span class="team-name">Faiz E Alam</span>
+                <span class="team-id">L1F23BSAI0052</span>
+            </div>
+            <div class="team-card">
+                <span class="team-name">Muhammad Chaudhry</span>
+                <span class="team-id">L1F23BSAI0046</span>
+            </div>
+            <div class="team-card">
+                <span class="team-name">Muhammad Zaid Basil</span>
+                <span class="team-id">L1F22BSAI0003</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- External Script -->
+    <script src="script.js"></script>
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
